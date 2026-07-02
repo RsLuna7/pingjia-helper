@@ -162,8 +162,10 @@ def fill_questionnaire(page, comment: str) -> None:
     每道单选题填完后校验选中状态，任何一题不通过就抛异常 ——
     提交不可逆，绝不提交不完整的问卷。
     """
-    page.wait_for_selector("form", timeout=20000)
-    page.wait_for_timeout(500)  # 等 React 渲染稳定
+    page.wait_for_selector("form", timeout=30000)
+    # webvpn 下问卷内容可能转圈十几秒才出来：等到题目真正渲染出来为止
+    page.wait_for_selector("form input[type='radio']", timeout=60000)
+    page.wait_for_timeout(800)  # 再等渲染稳定一拍
 
     groups = get_question_groups(page)
     total = len(groups)
@@ -318,8 +320,24 @@ def main() -> None:
             if not entered:
                 log("未完成列表里没有找到「评价」入口 —— 可能任务已全部完成。")
             else:
+                retry_used = False
                 while True:
-                    fill_questionnaire(page, random.choice(COMMENTS))
+                    try:
+                        fill_questionnaire(page, random.choice(COMMENTS))
+                    except Exception as exc:
+                        # 只重试"填写"阶段（提交前），刷新一次再来；
+                        # 提交阶段的异常不重试，避免重复提交
+                        if retry_used:
+                            raise
+                        retry_used = True
+                        log(f"  填写失败（{exc}），刷新页面重试一次...")
+                        try:
+                            page.reload(wait_until="domcontentloaded",
+                                        timeout=60000)
+                        except Exception:
+                            pass
+                        continue
+                    retry_used = False
                     if args.dry_run:
                         page.screenshot(path="dryrun.png", full_page=True)
                         log("『试运行』第一门课已填完但未提交，"
