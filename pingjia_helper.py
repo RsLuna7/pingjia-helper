@@ -220,6 +220,8 @@ def main() -> None:
     ap.add_argument("--url", default=START_URL, help="入口网址（默认真实评教系统）")
     ap.add_argument("--auto", action="store_true", help="跳过所有人工确认（离线测试用）")
     ap.add_argument("--demo", action="store_true", help="录制演示视频到 demo_videos/")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="只填第一门课并截图（dryrun.png），不提交，自检用")
     ap.add_argument("--headless", action="store_true", help="无头模式（离线测试用）")
     ap.add_argument("--profile", default=str(PROFILE_DIR), help="浏览器用户数据目录")
     args = ap.parse_args()
@@ -267,6 +269,12 @@ def main() -> None:
             else:
                 while True:
                     fill_questionnaire(page, random.choice(COMMENTS))
+                    if args.dry_run:
+                        page.screenshot(path="dryrun.png", full_page=True)
+                        log("『试运行』第一门课已填完但未提交，"
+                            "截图已存 dryrun.png，浏览器即将关闭。")
+                        ctx.close()
+                        return
                     if done == 0 and CONFIRM_FIRST:
                         pause("第一门课已填好（尚未提交）。请到浏览器里检查一遍，"
                               "确认无误后回车提交 > ", args.auto)
