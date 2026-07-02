@@ -12,6 +12,6 @@ with sync_playwright() as p:
     tags = pg.locator("form span[class*='index__card_item']").count()
     boxes = pg.locator("form textarea").count()
     print(f"rows={rows} groups={groups} tags={tags} textareas={boxes}")
-    assert rows == 2 and groups == 4 and tags == 7 and boxes == 1
+    assert rows == 2 and groups == 4 and tags == 9 and boxes == 1
     print("smoke test OK")
     b.close()

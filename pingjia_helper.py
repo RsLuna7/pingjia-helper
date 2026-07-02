@@ -27,8 +27,14 @@ START_URL = ("https://ddpj-sztu-edu-cn-s.webvpn.sztu.edu.cn:8118/"
              "index.html?v=3.41.0#/my-task/main/UnFinished")
 
 OPTION_INDEX = 0        # 每道单选题选第几个选项：0 = 第一个（最高档）
-SELECT_ALL_TAGS = True  # 标签题是否全部选中
 CONFIRM_FIRST = True    # 第一门课填完后暂停，人工确认后再提交
+
+# 标签题白名单：只点这些标签（页面上还有负面标签，绝不能全选！）
+# 留空列表 [] 表示不点任何标签
+TAGS_TO_SELECT = [
+    "教书育人", "理论联系实际", "有挑战性", "融入前沿知识",
+    "教学方法多样", "师生互动良好", "受益匪浅",
+]
 
 # 文字评价：每门课从下面随机挑一句
 COMMENTS = [
@@ -170,16 +176,18 @@ def fill_questionnaire(page, comment: str) -> None:
             raise RuntimeError(f"第 {i + 1} 道题里没有找到任何选项。")
         select_radio(radios, OPTION_INDEX)
 
-    if SELECT_ALL_TAGS:
+    if TAGS_TO_SELECT:
         tags = page.locator(f"form {TAG_SELECTOR}:visible")
-        n = tags.count()
-        if n > 30:
-            raise RuntimeError(f"标签识别异常：匹配到 {n} 个，明显不像标签题，"
-                               "拒绝乱点。请检查 TAG_SELECTOR 配置。")
-        if n:
-            log(f"  标签题：全选 {n} 个标签...")
-            for i in range(n):
-                tags.nth(i).click(timeout=5000)
+        clicked = []
+        for want in TAGS_TO_SELECT:
+            t = tags.filter(has_text=re.compile(f"^{re.escape(want)}$"))
+            if t.count():
+                t.first.click(timeout=5000)
+                clicked.append(want)
+            else:
+                log(f"  （页面上没有标签「{want}」，跳过）")
+        if clicked:
+            log(f"  标签题：已点选 {len(clicked)} 个：{'、'.join(clicked)}")
 
     boxes = page.locator("form textarea")
     for i in range(boxes.count()):

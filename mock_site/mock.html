@@ -62,7 +62,8 @@ const COURSES = [
   { name: "大学物理（演示）", teacher: "李老师" },
 ];
 const TAGS = ["教书育人","理论联系实际","有挑战性","融入前沿知识",
-              "教学方法多样","师生互动良好","受益匪浅"];
+              "教学方法多样","师生互动良好","受益匪浅",
+              "难度太大","内容陈旧过时"];  // 后两个是负面标签，脚本不应点选
 let current = -1;
 
 function doneSet() { return new Set(JSON.parse(sessionStorage.getItem("done") || "[]")); }
