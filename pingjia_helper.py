@@ -285,8 +285,13 @@ def main() -> None:
                     except Exception:
                         body_len = 0
                     if not on_login and body_len < 20:
-                        log("  （页面疑似白屏，自动重新加载...）")
-                        safe_goto(page, args.url)
+                        log("  （页面疑似白屏，自动刷新...）")
+                        try:
+                            # goto 相同网址不会真正重载，必须用 reload（相当于 F5）
+                            page.reload(wait_until="domcontentloaded",
+                                        timeout=60000)
+                        except Exception:
+                            pass
             else:
                 log("等待登录超时（10 分钟），退出。")
                 ctx.close()
