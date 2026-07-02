@@ -87,6 +87,8 @@ def enter_first_task(page) -> bool:
     点击，这里最多穿透三级。返回 False 表示列表里已没有可评价的任务。
     """
     for _ in range(3):
+        if page.locator("form").count() > 0:
+            return True  # 已经在问卷页（上一轮点击慢了半拍才跳转）
         try:
             page.wait_for_selector("tbody", timeout=10000)
         except PWTimeout:
@@ -98,11 +100,12 @@ def enter_first_task(page) -> bool:
             return False
         links.first.click()
         try:
-            page.wait_for_selector("form", timeout=8000)
+            # webvpn 转发慢，问卷页可能要十几秒才出来
+            page.wait_for_selector("form", timeout=20000)
             return True
         except PWTimeout:
             continue  # 可能进入了下一级列表，继续找「评价」
-    return False
+    return page.locator("form").count() > 0
 
 
 def get_question_groups(page) -> list:
@@ -240,13 +243,17 @@ def main() -> None:
         try:
             safe_goto(page, args.url)
             entered = enter_first_task(page)
-            if not entered and not args.auto:
-                # 兜底：列表层级/按钮文案和录制时不同，交给用户手动进入第一份问卷，
-                # 之后靠「下一门课程」按钮串联，不再依赖列表结构
-                log("没有自动找到问卷入口（列表结构可能和录制时不同）。")
-                pause("请你在浏览器里手动点进第一门课的问卷页（能看到题目），"
-                      "然后回到这里按回车 > ", args.auto)
-                entered = True
+            # 兜底：自动进不去问卷时，交给用户手动进入第一份问卷，
+            # 之后靠「下一门课程」按钮串联，不再依赖列表结构。
+            # 按了回车但页面上还没有问卷时不放行，循环提示（Ctrl+C 可退出）
+            while not entered and not args.auto:
+                log("没有自动进入问卷（页面加载慢或列表结构不同）。")
+                pause("请你在浏览器里手动点进第一门课的问卷页，"
+                      "等题目显示出来后，回到这里按回车 > ", args.auto)
+                if page.locator("form").count() > 0:
+                    entered = True
+                else:
+                    log("浏览器里还没有看到问卷题目，请先进入问卷再按回车。")
             if not entered:
                 log("未完成列表里没有找到「评价」入口 —— 可能任务已全部完成。")
             else:
