@@ -1,0 +1,224 @@
+# -*- coding: utf-8 -*-
+"""
+评教助手 —— 自动完成教学质量管理平台"未完成"列表中的全部学生评教。
+
+用法：
+  python pingjia_helper.py                    # 正常使用（真实评教系统）
+  python pingjia_helper.py --demo             # 同时录制演示视频到 demo_videos/
+  python pingjia_helper.py --url <网址> --auto --profile demo_profile
+                                              # 开发测试（本地模拟页，跳过人工确认）
+
+本工具只代替使用者本人的手动点击：登录（含验证码）完全由用户手动完成，
+脚本不接触、不存储任何账号密码。请仅在自己的账号上使用。
+"""
+import argparse
+import os
+import random
+import re
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
+
+# ============================ 配置区 ============================
+# 评教系统入口网址（换学期/换环境时改这里）
+START_URL = ("https://ddpj-sztu-edu-cn-s.webvpn.sztu.edu.cn:8118/"
+             "index.html?v=3.41.0#/my-task/main/UnFinished")
+
+OPTION_INDEX = 0        # 每道单选题选第几个选项：0 = 第一个（最高档）
+SELECT_ALL_TAGS = True  # 标签题是否全部选中
+CONFIRM_FIRST = True    # 第一门课填完后暂停，人工确认后再提交
+
+# 文字评价：每门课从下面随机挑一句
+COMMENTS = [
+    "老师授课认真负责，课程内容充实，收获很大。",
+    "课程安排合理，讲解清晰易懂，受益匪浅。",
+    "老师教学热情高，课堂互动多，学习体验很好。",
+    "课程内容理论联系实际，对专业学习帮助很大。",
+]
+
+# 标签题的容器选择器（页面改版时可能需要微调）
+TAG_SELECTOR = "div[class*='index__content'] span"
+
+# 登录状态保存目录（跨运行保留，下学期不用重新登录）
+PROFILE_DIR = (Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
+               / "PingjiaHelper" / "profile")
+# ===============================================================
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def pause(prompt: str, auto: bool) -> None:
+    """需要人工确认的地方停一下；--auto 模式（离线测试）直接跳过。"""
+    if auto:
+        log(f"[自动模式] 跳过确认：{prompt}")
+        return
+    input(prompt)
+
+
+def save_error_screenshot(page) -> str:
+    path = f"error_{time.strftime('%Y%m%d_%H%M%S')}.png"
+    try:
+        page.screenshot(path=path, full_page=True)
+    except Exception:
+        return "（截图失败）"
+    return path
+
+
+def enter_first_task(page) -> bool:
+    """在任务列表点第一个「评价」，直到到达问卷页（出现 form）。
+
+    真实系统可能有两级列表（任务 → 课程），录制文件里出现过两次「评价」
+    点击，这里最多穿透三级。返回 False 表示列表里已没有可评价的任务。
+    """
+    for _ in range(3):
+        try:
+            page.wait_for_selector("tbody", timeout=10000)
+        except PWTimeout:
+            return False
+        links = page.locator("tbody").get_by_text("评价", exact=True)
+        try:
+            links.first.wait_for(state="visible", timeout=5000)
+        except PWTimeout:
+            return False
+        links.first.click()
+        try:
+            page.wait_for_selector("form", timeout=8000)
+            return True
+        except PWTimeout:
+            continue  # 可能进入了下一级列表，继续找「评价」
+    return False
+
+
+def fill_questionnaire(page, comment: str) -> None:
+    """通用填写：单选题全部选第 OPTION_INDEX 个选项，标签全选，文本框填评语。
+
+    每道单选题填完后校验选中状态，任何一题不通过就抛异常 ——
+    提交不可逆，绝不提交不完整的问卷。
+    """
+    page.wait_for_selector("form", timeout=20000)
+    page.wait_for_timeout(500)  # 等 React 渲染稳定
+
+    groups = page.locator("form .ant-radio-group")
+    total = groups.count()
+    if total == 0:
+        raise RuntimeError(
+            "问卷里没有找到单选题（form .ant-radio-group），页面结构可能有变。")
+    log(f"  共 {total} 道单选题，逐题选择第 {OPTION_INDEX + 1} 个选项...")
+    for i in range(total):
+        group = groups.nth(i)
+        group.scroll_into_view_if_needed()
+        radios = group.locator("input[type='radio']")
+        count = radios.count()
+        if count == 0:
+            raise RuntimeError(f"第 {i + 1} 道题里没有找到任何选项。")
+        # AntD 的 input 是视觉隐藏的，需要 force 点击
+        radios.nth(min(OPTION_INDEX, count - 1)).click(force=True)
+
+    for i in range(total):
+        if groups.nth(i).locator("input[type='radio']:checked").count() != 1:
+            raise RuntimeError(f"第 {i + 1} 道题选择后校验失败（没有选中状态）。")
+
+    if SELECT_ALL_TAGS:
+        tags = page.locator(f"form {TAG_SELECTOR}")
+        n = tags.count()
+        if n:
+            log(f"  标签题：全选 {n} 个标签...")
+            for i in range(n):
+                tags.nth(i).click()
+
+    boxes = page.locator("form textarea")
+    for i in range(boxes.count()):
+        boxes.nth(i).fill(comment)
+        if not boxes.nth(i).input_value().strip():
+            raise RuntimeError("文字评价填写后校验失败（内容为空）。")
+    log(f"  文字评价：{comment}")
+
+
+def submit_and_next(page) -> bool:
+    """提交当前问卷并点确定。返回 True 表示已点「下一门课程」进入下一份问卷。"""
+    page.get_by_role("button", name=re.compile(r"提\s*交")).first.click()
+    page.get_by_role("button", name="确定").first.click(timeout=10000)
+    nxt = page.get_by_role("button", name=re.compile("下一门课程"))
+    try:
+        nxt.first.click(timeout=8000)
+        return True
+    except PWTimeout:
+        return False
+
+
+def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    ap = argparse.ArgumentParser(description="评教助手")
+    ap.add_argument("--url", default=START_URL, help="入口网址（默认真实评教系统）")
+    ap.add_argument("--auto", action="store_true", help="跳过所有人工确认（离线测试用）")
+    ap.add_argument("--demo", action="store_true", help="录制演示视频到 demo_videos/")
+    ap.add_argument("--headless", action="store_true", help="无头模式（离线测试用）")
+    ap.add_argument("--profile", default=str(PROFILE_DIR), help="浏览器用户数据目录")
+    args = ap.parse_args()
+
+    Path(args.profile).mkdir(parents=True, exist_ok=True)
+
+    log("=" * 50)
+    log(" 评教助手：自动完成未完成列表里的所有评教")
+    log(" 登录由你本人完成，脚本不接触账号密码。")
+    log("=" * 50)
+
+    with sync_playwright() as p:
+        ctx_kwargs = dict(
+            channel="msedge",
+            headless=args.headless,
+            viewport={"width": 1280, "height": 800},
+        )
+        if args.demo:
+            ctx_kwargs["record_video_dir"] = "demo_videos"
+            ctx_kwargs["record_video_size"] = {"width": 1280, "height": 800}
+        ctx = p.chromium.launch_persistent_context(args.profile, **ctx_kwargs)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.goto(args.url)
+
+        pause("\n请在弹出的浏览器里完成登录，看到『未完成』任务列表后，"
+              "回到这里按回车 > ", args.auto)
+
+        done = 0
+        try:
+            page.goto(args.url)
+            if not enter_first_task(page):
+                log("未完成列表里没有找到「评价」入口 —— 可能任务已全部完成。")
+            else:
+                while True:
+                    fill_questionnaire(page, random.choice(COMMENTS))
+                    if done == 0 and CONFIRM_FIRST:
+                        pause("第一门课已填好（尚未提交）。请到浏览器里检查一遍，"
+                              "确认无误后回车提交 > ", args.auto)
+                    if submit_and_next(page):
+                        done += 1
+                        log(f"√ 已完成第 {done} 门，自动进入下一门课程...")
+                        continue
+                    done += 1
+                    log(f"√ 已完成第 {done} 门。回到列表检查是否还有剩余任务...")
+                    page.goto(args.url)
+                    if not enter_first_task(page):
+                        break
+        except Exception as e:
+            shot = save_error_screenshot(page)
+            log(f"\n×× 出错停止（没有提交不完整的问卷）：{e}")
+            log(f"   出错截图已保存：{shot}")
+            pause("按回车关闭浏览器 > ", args.auto)
+            ctx.close()
+            sys.exit(1)
+
+        log(f"\n=== 全部完成！共完成 {done} 门课程评价 ===")
+        pause("你可以在浏览器里核对结果，按回车关闭 > ", args.auto)
+        ctx.close()
+        if args.demo:
+            log("演示视频已保存到 demo_videos/ 目录（.webm 格式）。")
+
+
+if __name__ == "__main__":
+    main()
