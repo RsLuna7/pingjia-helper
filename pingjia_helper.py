@@ -59,6 +59,15 @@ def pause(prompt: str, auto: bool) -> None:
     input(prompt)
 
 
+def safe_goto(page, url: str) -> None:
+    """打开网址。webvpn 转发慢、登录重定向多，加载超时不算致命——
+    页面留给用户手动处理即可，不让脚本崩掉。"""
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    except PWTimeout:
+        log("  （页面加载较慢，已超时但不影响：请直接在浏览器里继续操作。）")
+
+
 def save_error_screenshot(page) -> str:
     path = f"error_{time.strftime('%Y%m%d_%H%M%S')}.png"
     try:
@@ -180,14 +189,14 @@ def main() -> None:
             ctx_kwargs["record_video_size"] = {"width": 1280, "height": 800}
         ctx = p.chromium.launch_persistent_context(args.profile, **ctx_kwargs)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto(args.url)
+        safe_goto(page, args.url)
 
         pause("\n请在弹出的浏览器里完成登录，看到『未完成』任务列表后，"
               "回到这里按回车 > ", args.auto)
 
         done = 0
         try:
-            page.goto(args.url)
+            safe_goto(page, args.url)
             if not enter_first_task(page):
                 log("未完成列表里没有找到「评价」入口 —— 可能任务已全部完成。")
             else:
@@ -202,7 +211,7 @@ def main() -> None:
                         continue
                     done += 1
                     log(f"√ 已完成第 {done} 门。回到列表检查是否还有剩余任务...")
-                    page.goto(args.url)
+                    safe_goto(page, args.url)
                     if not enter_first_task(page):
                         break
         except Exception as e:
