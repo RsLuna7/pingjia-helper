@@ -38,8 +38,8 @@ COMMENTS = [
     "课程内容理论联系实际，对专业学习帮助很大。",
 ]
 
-# 标签题的容器选择器（页面改版时可能需要微调）
-TAG_SELECTOR = "div[class*='index__content'] span"
+# 标签题里单个标签的选择器（真实页面是 span.index__card_item--xxxx；改版时可微调）
+TAG_SELECTOR = "span[class*='index__card_item']"
 
 # 登录状态保存目录（跨运行保留，下学期不用重新登录）
 PROFILE_DIR = (Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
@@ -169,18 +169,16 @@ def fill_questionnaire(page, comment: str) -> None:
             raise RuntimeError(f"第 {i + 1} 道题里没有找到任何选项。")
         select_radio(radios, OPTION_INDEX)
 
-    for i, radios in enumerate(groups):
-        checked = radios.evaluate_all("els => els.filter(e => e.checked).length")
-        if checked != 1:
-            raise RuntimeError(f"第 {i + 1} 道题选择后校验失败（没有选中状态）。")
-
     if SELECT_ALL_TAGS:
-        tags = page.locator(f"form {TAG_SELECTOR}")
+        tags = page.locator(f"form {TAG_SELECTOR}:visible")
         n = tags.count()
+        if n > 30:
+            raise RuntimeError(f"标签识别异常：匹配到 {n} 个，明显不像标签题，"
+                               "拒绝乱点。请检查 TAG_SELECTOR 配置。")
         if n:
             log(f"  标签题：全选 {n} 个标签...")
             for i in range(n):
-                tags.nth(i).click()
+                tags.nth(i).click(timeout=5000)
 
     boxes = page.locator("form textarea")
     for i in range(boxes.count()):
@@ -188,6 +186,16 @@ def fill_questionnaire(page, comment: str) -> None:
         if not boxes.nth(i).input_value().strip():
             raise RuntimeError("文字评价填写后校验失败（内容为空）。")
     log(f"  文字评价：{comment}")
+
+    # 最终校验放在所有操作之后：任何一步误点把单选题碰乱都能在提交前拦住。
+    # 既查"有且仅有一个选中"，也查"选中的确实是配置指定的那一档"
+    for i, radios in enumerate(groups):
+        states = radios.evaluate_all(
+            "els => els.map(e => e.checked ? 1 : 0)")
+        expected = min(OPTION_INDEX, len(states) - 1)
+        if sum(states) != 1 or states[expected] != 1:
+            raise RuntimeError(f"第 {i + 1} 道题提交前校验失败"
+                               f"（选中状态 {states}，期望第 {expected + 1} 个）。")
 
 
 def submit_and_next(page) -> bool:
@@ -283,7 +291,9 @@ def main() -> None:
             sys.exit(1)
 
         log(f"\n=== 全部完成！共完成 {done} 门课程评价 ===")
-        pause("你可以在浏览器里核对结果，按回车关闭 > ", args.auto)
+        safe_goto(page, args.url)  # 回到任务列表，方便当面核对完成状态
+        log("浏览器保持打开：请核对任务列表（未完成应已清空/减少）。")
+        pause("核对完成后，回到这里按回车关闭浏览器 > ", args.auto)
         ctx.close()
         if args.demo:
             log("演示视频已保存到 demo_videos/ 目录（.webm 格式）。")

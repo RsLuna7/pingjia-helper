@@ -99,6 +99,7 @@ function openForm(i) {
   tg.innerHTML = "";
   TAGS.forEach(t => {
     const s = document.createElement("span");
+    s.className = "index__card_item--MOCK";
     s.textContent = t;
     s.onclick = () => s.classList.toggle("sel");
     tg.appendChild(s);

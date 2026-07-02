@@ -9,7 +9,7 @@ with sync_playwright() as p:
     rows = pg.locator("tbody tr").count()
     pg.locator("tbody span.eval").first.click()
     groups = pg.locator("form .ant-radio-group").count()
-    tags = pg.locator("form div[class*='index__content'] span").count()
+    tags = pg.locator("form span[class*='index__card_item']").count()
     boxes = pg.locator("form textarea").count()
     print(f"rows={rows} groups={groups} tags={tags} textareas={boxes}")
     assert rows == 2 and groups == 4 and tags == 7 and boxes == 1
