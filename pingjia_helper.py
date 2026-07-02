@@ -223,11 +223,17 @@ def main() -> None:
     ap.add_argument("--demo", action="store_true", help="录制演示视频到 demo_videos/")
     ap.add_argument("--dry-run", action="store_true",
                     help="只填第一门课并截图（dryrun.png），不提交，自检用")
+    ap.add_argument("--wait-login", action="store_true",
+                    help="不用按回车：轮询页面直到任务列表出现（最长10分钟）")
+    ap.add_argument("--checkpoint", action="store_true",
+                    help="第一门课填完后截图并等待 approve.txt/abort.txt 文件信号")
     ap.add_argument("--headless", action="store_true", help="无头模式（离线测试用）")
     ap.add_argument("--profile", default=str(PROFILE_DIR), help="浏览器用户数据目录")
     args = ap.parse_args()
 
     Path(args.profile).mkdir(parents=True, exist_ok=True)
+    for stale in ("approve.txt", "abort.txt"):  # 清掉上次运行的残留信号
+        Path(stale).unlink(missing_ok=True)
 
     log("=" * 50)
     log(" 评教助手：自动完成未完成列表里的所有评教")
@@ -247,8 +253,25 @@ def main() -> None:
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         safe_goto(page, args.url)
 
-        pause("\n请在弹出的浏览器里完成登录，看到『未完成』任务列表后，"
-              "回到这里按回车 > ", args.auto)
+        if args.wait_login:
+            log("\n请在弹出的浏览器里登录。脚本会自动检测任务列表，"
+                "登录后无需任何其他操作（最长等 10 分钟）...")
+            for _ in range(300):
+                page.wait_for_timeout(2000)
+                try:
+                    if (page.locator("tbody").get_by_text("评价", exact=True)
+                            .first.is_visible()):
+                        log("已检测到任务列表，开始工作。")
+                        break
+                except Exception:
+                    continue
+            else:
+                log("等待登录超时（10 分钟），退出。")
+                ctx.close()
+                sys.exit(1)
+        else:
+            pause("\n请在弹出的浏览器里完成登录，看到『未完成』任务列表后，"
+                  "回到这里按回车 > ", args.auto)
 
         done = 0
         try:
@@ -276,6 +299,24 @@ def main() -> None:
                             "截图已存 dryrun.png，浏览器即将关闭。")
                         ctx.close()
                         return
+                    if done == 0 and args.checkpoint:
+                        page.screenshot(path="dryrun.png", full_page=True)
+                        log("检查点：第一门课已填完（未提交），截图存 dryrun.png。"
+                            "等待 approve.txt（放行）或 abort.txt（中止）...")
+                        decision = None
+                        for _ in range(450):  # 最长 15 分钟
+                            if Path("approve.txt").exists():
+                                decision = "go"
+                                break
+                            if Path("abort.txt").exists():
+                                decision = "stop"
+                                break
+                            page.wait_for_timeout(2000)
+                        if decision != "go":
+                            log("未获放行信号，退出（什么都没提交）。")
+                            ctx.close()
+                            return
+                        log("收到放行信号，开始提交并继续。")
                     if done == 0 and CONFIRM_FIRST:
                         pause("第一门课已填好（尚未提交）。请到浏览器里检查一遍，"
                               "确认无误后回车提交 > ", args.auto)
@@ -300,7 +341,10 @@ def main() -> None:
             sys.exit(1)
 
         log(f"\n=== 全部完成！共完成 {done} 门课程评价 ===")
-        safe_goto(page, args.url)  # 回到任务列表，方便当面核对完成状态
+        safe_goto(page, args.url)  # 回到任务列表，方便核对完成状态
+        page.wait_for_timeout(5000)
+        page.screenshot(path="final_status.png", full_page=True)
+        log("最终任务列表截图已存 final_status.png。")
         log("浏览器保持打开：请核对任务列表（未完成应已清空/减少）。")
         pause("核对完成后，回到这里按回车关闭浏览器 > ", args.auto)
         ctx.close()
