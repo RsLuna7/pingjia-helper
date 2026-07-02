@@ -298,8 +298,8 @@ def main() -> None:
 
         if args.wait_login:
             log("\n请在弹出的浏览器里登录。脚本会自动检测任务列表，"
-                "登录后无需任何其他操作（最长等 10 分钟）...")
-            for i in range(300):
+                "登录后无需任何其他操作（最长等 30 分钟）...")
+            for i in range(900):
                 page.wait_for_timeout(2000)
                 try:
                     if (page.locator("tbody").get_by_text("评价", exact=True)
@@ -328,7 +328,7 @@ def main() -> None:
                         except Exception:
                             pass
             else:
-                log("等待登录超时（10 分钟），退出。")
+                log("等待登录超时（30 分钟），退出。")
                 ctx.close()
                 sys.exit(1)
         else:
