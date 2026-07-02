@@ -264,7 +264,7 @@ def main() -> None:
         if args.wait_login:
             log("\n请在弹出的浏览器里登录。脚本会自动检测任务列表，"
                 "登录后无需任何其他操作（最长等 10 分钟）...")
-            for _ in range(300):
+            for i in range(300):
                 page.wait_for_timeout(2000)
                 try:
                     if (page.locator("tbody").get_by_text("评价", exact=True)
@@ -272,7 +272,21 @@ def main() -> None:
                         log("已检测到任务列表，开始工作。")
                         break
                 except Exception:
-                    continue
+                    pass
+                # webvpn 有时给白屏：页面基本没内容、又不在登录页时，
+                # 每隔约 40 秒自动重新导航救活；正在登录页则绝不打扰
+                if i % 20 == 19:
+                    url = page.url.lower()
+                    on_login = ("auth" in url or "login" in url
+                                or "cas" in url or "idp" in url)
+                    try:
+                        body_len = page.evaluate(
+                            "() => document.body.innerText.trim().length")
+                    except Exception:
+                        body_len = 0
+                    if not on_login and body_len < 20:
+                        log("  （页面疑似白屏，自动重新加载...）")
+                        safe_goto(page, args.url)
             else:
                 log("等待登录超时（10 分钟），退出。")
                 ctx.close()
