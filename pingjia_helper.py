@@ -69,9 +69,12 @@ def safe_goto(page, url: str) -> None:
 
 
 def save_error_screenshot(page) -> str:
-    path = f"error_{time.strftime('%Y%m%d_%H%M%S')}.png"
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    path = f"error_{stamp}.png"
     try:
         page.screenshot(path=path, full_page=True)
+        # 同时保存页面 HTML，便于排查选择器和真实结构的差异
+        Path(f"error_{stamp}.html").write_text(page.content(), encoding="utf-8")
     except Exception:
         return "（截图失败）"
     return path
@@ -102,6 +105,47 @@ def enter_first_task(page) -> bool:
     return False
 
 
+def get_question_groups(page) -> list:
+    """找出问卷里所有单选题，返回每道题的选项集合（input[type=radio] 的 Locator 列表）。
+
+    三层兜底，适配不同版本的页面结构：
+    1. AntD 标准容器 .ant-radio-group
+    2. 数字 id 的问题容器（用户录制文件里是 #21、#22 ... 这种结构）
+    3. 按 input 的 name 属性分组
+    """
+    containers = page.locator("form .ant-radio-group")
+    if containers.count() > 0:
+        return [containers.nth(i).locator("input[type='radio']")
+                for i in range(containers.count())]
+
+    groups = []
+    containers = page.locator("form div[id]")
+    for i in range(containers.count()):
+        c = containers.nth(i)
+        cid = c.get_attribute("id") or ""
+        if cid.isdigit() and c.locator("input[type='radio']").count() >= 2:
+            groups.append(c.locator("input[type='radio']"))
+    if groups:
+        return groups
+
+    inputs = page.locator("form input[type='radio']")
+    names = []
+    for i in range(inputs.count()):
+        nm = inputs.nth(i).get_attribute("name")
+        if nm and nm not in names:
+            names.append(nm)
+    return [page.locator(f"form input[type='radio'][name='{nm}']") for nm in names]
+
+
+def select_radio(radios, index: int) -> None:
+    """选中一组选项里的第 index 个；input 直接点不生效时改点外层 label。"""
+    target = radios.nth(min(index, radios.count() - 1))
+    target.scroll_into_view_if_needed()
+    target.click(force=True)  # 很多组件库把 input 视觉隐藏，需要 force
+    if not target.is_checked():
+        target.locator("xpath=ancestor::label[1]").click(force=True)
+
+
 def fill_questionnaire(page, comment: str) -> None:
     """通用填写：单选题全部选第 OPTION_INDEX 个选项，标签全选，文本框填评语。
 
@@ -111,24 +155,20 @@ def fill_questionnaire(page, comment: str) -> None:
     page.wait_for_selector("form", timeout=20000)
     page.wait_for_timeout(500)  # 等 React 渲染稳定
 
-    groups = page.locator("form .ant-radio-group")
-    total = groups.count()
+    groups = get_question_groups(page)
+    total = len(groups)
     if total == 0:
-        raise RuntimeError(
-            "问卷里没有找到单选题（form .ant-radio-group），页面结构可能有变。")
+        raise RuntimeError("问卷里没有找到单选题（三种识别方式都没匹配到），"
+                           "页面结构可能有变。")
     log(f"  共 {total} 道单选题，逐题选择第 {OPTION_INDEX + 1} 个选项...")
-    for i in range(total):
-        group = groups.nth(i)
-        group.scroll_into_view_if_needed()
-        radios = group.locator("input[type='radio']")
-        count = radios.count()
-        if count == 0:
+    for i, radios in enumerate(groups):
+        if radios.count() == 0:
             raise RuntimeError(f"第 {i + 1} 道题里没有找到任何选项。")
-        # AntD 的 input 是视觉隐藏的，需要 force 点击
-        radios.nth(min(OPTION_INDEX, count - 1)).click(force=True)
+        select_radio(radios, OPTION_INDEX)
 
-    for i in range(total):
-        if groups.nth(i).locator("input[type='radio']:checked").count() != 1:
+    for i, radios in enumerate(groups):
+        checked = radios.evaluate_all("els => els.filter(e => e.checked).length")
+        if checked != 1:
             raise RuntimeError(f"第 {i + 1} 道题选择后校验失败（没有选中状态）。")
 
     if SELECT_ALL_TAGS:
@@ -151,7 +191,8 @@ def submit_and_next(page) -> bool:
     """提交当前问卷并点确定。返回 True 表示已点「下一门课程」进入下一份问卷。"""
     page.get_by_role("button", name=re.compile(r"提\s*交")).first.click()
     page.get_by_role("button", name="确定").first.click(timeout=10000)
-    nxt = page.get_by_role("button", name=re.compile("下一门课程"))
+    # 真实页面既出现过弹窗里的「下一门课程」，也有页面右上角的「下一课程」
+    nxt = page.get_by_role("button", name=re.compile(r"下一门?课程"))
     try:
         nxt.first.click(timeout=8000)
         return True
