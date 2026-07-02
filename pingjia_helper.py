@@ -160,7 +160,8 @@ def submit_and_next(page) -> bool:
 
 
 def main() -> None:
-    if hasattr(sys.stdout, "reconfigure"):
+    # 输出被重定向（管道/日志）时按 UTF-8 写；真终端交给 Windows 控制台自己处理
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     ap = argparse.ArgumentParser(description="评教助手")
@@ -197,7 +198,15 @@ def main() -> None:
         done = 0
         try:
             safe_goto(page, args.url)
-            if not enter_first_task(page):
+            entered = enter_first_task(page)
+            if not entered and not args.auto:
+                # 兜底：列表层级/按钮文案和录制时不同，交给用户手动进入第一份问卷，
+                # 之后靠「下一门课程」按钮串联，不再依赖列表结构
+                log("没有自动找到问卷入口（列表结构可能和录制时不同）。")
+                pause("请你在浏览器里手动点进第一门课的问卷页（能看到题目），"
+                      "然后回到这里按回车 > ", args.auto)
+                entered = True
+            if not entered:
                 log("未完成列表里没有找到「评价」入口 —— 可能任务已全部完成。")
             else:
                 while True:
@@ -213,6 +222,9 @@ def main() -> None:
                     log(f"√ 已完成第 {done} 门。回到列表检查是否还有剩余任务...")
                     safe_goto(page, args.url)
                     if not enter_first_task(page):
+                        log("列表里没有更多可自动进入的「评价」入口。"
+                            "如果浏览器里确实还有未完成任务，请重新运行脚本，"
+                            "在提示时手动点进那门课的问卷即可续跑。")
                         break
         except Exception as e:
             shot = save_error_screenshot(page)
