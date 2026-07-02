@@ -53,6 +53,10 @@ PROFILE_DIR = (Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
 # ===============================================================
 
 
+class AlreadyAnswered(Exception):
+    """当前问卷是只读的已答状态（多老师课程里已提交过的页签）。"""
+
+
 def log(msg: str) -> None:
     print(msg, flush=True)
 
@@ -167,6 +171,11 @@ def fill_questionnaire(page, comment: str) -> None:
     page.wait_for_selector("form input[type='radio']", timeout=60000)
     page.wait_for_timeout(800)  # 再等渲染稳定一拍
 
+    # 已作答的问卷是只读回显（控件全部禁用），不能填也不能提交
+    if (page.locator("form textarea[disabled]").count() > 0
+            or page.locator("form input[type='radio']").first.is_disabled()):
+        raise AlreadyAnswered("当前页签的问卷已作答过（只读状态）")
+
     groups = get_question_groups(page)
     total = len(groups)
     if total == 0:
@@ -207,6 +216,30 @@ def fill_questionnaire(page, comment: str) -> None:
         if sum(states) != 1 or states[expected] != 1:
             raise RuntimeError(f"第 {i + 1} 道题提交前校验失败"
                                f"（选中状态 {states}，期望第 {expected + 1} 个）。")
+
+
+def switch_to_unanswered_tab(page) -> bool:
+    """多老师课程：在老师页签之间找一个未作答的，切过去。找到返回 True。"""
+    tabs = page.locator("div[role='tab']")
+    for i in range(tabs.count()):
+        tab = tabs.nth(i)
+        try:
+            if tab.get_attribute("aria-selected") == "true":
+                continue
+            tab.click(timeout=5000)
+        except Exception:
+            continue
+        page.wait_for_timeout(3000)
+        try:
+            page.wait_for_selector("form input[type='radio']", timeout=20000)
+        except PWTimeout:
+            continue
+        if (page.locator("form textarea[disabled]").count() == 0
+                and not page.locator("form input[type='radio']")
+                .first.is_disabled()):
+            log("  已切换到未作答的老师页签。")
+            return True
+    return False
 
 
 def submit_and_next(page) -> bool:
@@ -321,9 +354,25 @@ def main() -> None:
                 log("未完成列表里没有找到「评价」入口 —— 可能任务已全部完成。")
             else:
                 retry_used = False
+                skip_streak = 0
                 while True:
                     try:
                         fill_questionnaire(page, random.choice(COMMENTS))
+                    except AlreadyAnswered:
+                        skip_streak += 1
+                        if skip_streak > 3:
+                            log("连续多次遇到已作答问卷，剩余任务无法自动处理，"
+                                "结束（请在浏览器里人工确认）。")
+                            break
+                        log("  当前问卷已作答过，寻找未作答的老师页签...")
+                        if switch_to_unanswered_tab(page):
+                            continue
+                        log("  本任务所有页签都已作答，回列表找剩余任务...")
+                        safe_goto(page, args.url)
+                        if not enter_first_task(page):
+                            log("列表里没有更多任务。")
+                            break
+                        continue
                     except Exception as exc:
                         # 只重试"填写"阶段（提交前），刷新一次再来；
                         # 提交阶段的异常不重试，避免重复提交
@@ -338,6 +387,7 @@ def main() -> None:
                             pass
                         continue
                     retry_used = False
+                    skip_streak = 0
                     if args.dry_run:
                         page.screenshot(path="dryrun.png", full_page=True)
                         log("『试运行』第一门课已填完但未提交，"
