@@ -90,12 +90,13 @@ def enter_first_task(page) -> bool:
         if page.locator("form:visible").count() > 0:
             return True  # 已经在问卷页（上一轮点击慢了半拍才跳转）
         try:
-            page.wait_for_selector("tbody", timeout=10000)
+            # webvpn 下 SPA 首屏可能要几十秒才挂载出表格
+            page.wait_for_selector("tbody", timeout=90000)
         except PWTimeout:
             return False
         links = page.locator("tbody").get_by_text("评价", exact=True)
         try:
-            links.first.wait_for(state="visible", timeout=5000)
+            links.first.wait_for(state="visible", timeout=15000)
         except PWTimeout:
             return False
         links.first.click()

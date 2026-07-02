@@ -900,3 +900,132 @@ EOFError: EOF when reading a line
 4. 之后 13 门课靠「下一门课程」按钮自动串完
 
 跑的过程中告诉我它自动进问卷成功没有、以及第一门课填得对不对——特别是**标签题**，那是我最没把握的选择器。
+
+**You:** 现在又弹出了
+
+**Claude:** 我先看看有没有留下出错截图：
+  - `PowerShell: Get-ChildItem D:\News\pingjia-helper\error_*.png -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object Name, LastWriteTime`
+  - `Read: D:\News\pingjia-helper\error_20260703_012519.png`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+
+**Claude:** 校验那行写复杂了，简化：
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+
+**Claude:** 现在改「下一课程」按钮匹配和出错时保存 HTML：
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia-helper/mock_site/mock.html" --auto --headles`
+  - `PowerShell: git -C D:\News\pingjia-helper add pingjia_helper.py; git -C D:\News\pingjia-helper commit -m "fix: 3-tier radio group detection, label click fallback, broader n`
+
+**Claude:** 模拟站点回归通过、已提交，新终端窗口已经弹出。你之前登录过了，登录态还在——所以这次应该直接就能看到任务列表，**直接按回车**即可。
+
+预期流程：脚本自动点「评价」进到问卷（上次这一步已经成功了）→ 用新的三层识别逻辑找题目 → 填完第一门课暂停 → 你核对 → 回车提交。
+
+两种结果都有价值：
+
+- **成功**：告诉我第一门课的填写情况（题目全选上了吗、标签、评语），核对无误就放它跑完 13 门
+- **又报错**：这次除了截图还会存一份 `error_*.html`（页面完整结构），你只要说一声"又停了"，我直接读 HTML 就能精确定位，不用再猜了
+
+**You:** 现在需要我干什么
+
+**Claude:** 三步：
+
+1. **找到刚弹出的黑色终端窗口**（标题是 python），浏览器窗口应该也开着并已登录。确认浏览器里能看到评教系统页面（登录态还在的话不用重新登录；如果被登出了就重新登录一下）
+2. 回到终端窗口**按一下回车** —— 脚本会自动进入问卷并填写第一门课
+3. 等它提示"第一门课已填好（尚未提交）"时，**去浏览器里检查**：每道题是否都选了"同意"（第一档）、标签是否点亮、评语是否正常。确认没问题后回终端**再按一下回车**（这一下会提交，不可逆）
+
+之后就不用你动了，13 门课会自动串完。跑完（或者中途停了）告诉我终端里的最后几行。
+
+**You:** 又退出了
+
+**Claude:** 我看看这次留下的现场：
+  - `PowerShell: Get-ChildItem D:\News\pingjia-helper\error_* | Sort-Object LastWriteTime -Descending | Select-Object Name, @{n='KB';e={[math]::Round($_.Length/1KB)}}, LastWrite`
+
+**Claude:** 这次有 HTML 现场了。先看截图再读 DOM：
+  - `Read: D:\News\pingjia-helper\error_20260703_013425.png`
+  - `PowerShell: $h = "D:\News\pingjia-helper\error_20260703_013425.html"; "form tags: " + ([regex]::Matches((Get-Content $h -Raw), "<form")).Count; "radio inputs: " + ([regex]`
+  - `Grep: 评价`
+  - `PowerShell: $raw = Get-Content "D:\News\pingjia-helper\error_20260703_013425.html" -Raw; $i = $raw.IndexOf("评价"); while ($i -ge 0 -and $raw.Substring([Math]::Max(0,$i-400),`
+
+**Claude:** 搜索逻辑写岔了，直接定位 tbody 之后的「评价」：
+  - `PowerShell: $raw = Get-Content "D:\News\pingjia-helper\error_20260703_013425.html" -Raw; $tb = $raw.IndexOf("<tbody"); $i = $raw.IndexOf("评价", $tb); "tbody at $tb, first 评价`
+  - `PowerShell: $raw = Get-Content "D:\News\pingjia-helper\error_20260703_013425.html" -Raw; "len=$($raw.Length)"; "tbody at: " + $raw.IndexOf("<tbody"); "体育俱乐部 at: " + $raw.In`
+  - `PowerShell: $raw = [IO.File]::ReadAllText("D:\News\pingjia-helper\error_20260703_013425.html", [Text.Encoding]::UTF8); "len=$($raw.Length)"; "tbody at: " + $raw.IndexOf("<t`
+  - `PowerShell: $raw = [IO.File]::ReadAllText("D:\News\pingjia-helper\error_20260703_013425.html", [Text.Encoding]::UTF8); $i = $raw.IndexOf("操作</span>"); $j = $raw.IndexOf("任务`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia-helper/mock_site/mock.html" --auto --headles`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia-helper/mock_site/mock.html" --auto --headles`
+  - `PowerShell: git -C D:\News\pingjia-helper add pingjia_helper.py; git -C D:\News\pingjia-helper commit -m "fix: require visible form when detecting questionnaire page" | Sel`
+  - `PowerShell: Start-Process -FilePath "D:\python 3.13\python.exe" -ArgumentList "pingjia_helper.py" -WorkingDirectory "D:\News\pingjia-helper"; Remove-Item D:\News\pingjia-he`
+
+**Claude:** 回归通过、已提交，新终端窗口又弹出来了（旧的出错截图我清掉了，之后再有 `error_*` 文件就都是新鲜现场）。
+
+这次的关键差别：**等问卷加载的耐心从 8 秒放宽到了 20 秒**——上一次其实万事俱备，就是 webvpn 转发太慢把它饿死了。
+
+还是老流程：浏览器确认登录态 → 终端按回车 → 它会自己走"进行中 → 课程列表 → 第一门课问卷"这条链。如果 20 秒还是不够（webvpn 有时真的很慢），它会提示你手动点进问卷——这次你**按回车之前一定确保浏览器里已经能看到题目**，看不到题目它也不会崩了，会让你重试。
+
+到"第一门课已填好"暂停时，重点帮我检查：**每道题是否都选中了"同意"（第一档）、标签题、评语框**。然后告诉我结果。
+
+**You:** 好了，跑完了，对了，你结束之后能不能保留浏览器窗口，让操作者检查有没有完成。你看看这次结果怎么样
+
+**Claude:** 跑完了就好！我先替你验证一下结果，然后处理"结束后保留浏览器"这个需求。
+
+**验证**：你的登录态存在本机 profile 里，我用它无头打开任务列表截个图看看还剩多少未完成（只读操作，不点任何东西）：
+  - `PowerShell: Get-ChildItem D:\News\pingjia-helper\error_* -ErrorAction SilentlyContinue | Select-Object Name; "---"; "no new errors above means clean run"`
+
+**Claude:** 等等——有一个 01:43:58 的出错现场，也就是说你这次运行**并不是完全干净跑完的**。我看看它当时卡在哪：
+  - `Read: D:\News\pingjia-helper\error_20260703_014358.png`
+  - `PowerShell: $raw = [IO.File]::ReadAllText("D:\News\pingjia-helper\error_20260703_014358.html", [Text.Encoding]::UTF8); "radio inputs: " + ([regex]::Matches($raw, 'type="rad`
+  - `PowerShell: $raw = [IO.File]::ReadAllText("D:\News\pingjia-helper\error_20260703_014358.html", [Text.Encoding]::UTF8); "modal: " + ([regex]::Matches($raw, 'ant-modal')).Cou`
+  - `PowerShell: $raw = [IO.File]::ReadAllText("D:\News\pingjia-helper\error_20260703_014358.html", [Text.Encoding]::UTF8); "教书育人: " + ([regex]::Matches($raw, '教书育人')).Count; fo`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\mock_site\mock.html`
+  - `Edit: D:\News\pingjia-helper\smoke_test.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" smoke_test.py; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia`
+  - `PowerShell: git -C D:\News\pingjia-helper add -A; git -C D:\News\pingjia-helper commit -m "fix: precise tag selector from real DOM, post-fill answer verification, keep brow`
+
+**Claude:** 先纠正一下刚才的情况认知：**上一轮其实没有跑完**——它在第一门课填标签时崩了，什么都没提交（我从出错截图和页面 HTML 确认的）。你的 9 门课都还在。
+
+修复内容（回归已通过、已提交）：
+
+1. **标签选择器修正**：之前误把每道题的内容容器当标签区，导致乱点了一堆选项文字（这就是崩溃原因）；现在用真实页面的标签 class 精确匹配
+2. **提交前终极校验**：所有填写动作结束后，逐题验证"有且仅有一个选中、且选的就是第一档"，任何环节碰乱答案都会在提交前拦下
+3. **你要的功能**：全部完成后自动回到任务列表页，**浏览器保持打开**，你核对完"未完成清空"再按回车关闭
+
+新终端窗口已弹出，流程照旧：浏览器确认登录 → 回车 → 等它填完第一门课暂停时**认真核对一遍**（这次重点看：17 道题是不是全选"同意"、标签是不是只点亮了标签区那几个、评语正常）→ 确认后回车。有情况随时说。
+
+**You:** 你这样搞得我很累，你有没有办法一站式你自己去调控，完成这个链路。最终交付一个可各个环境复用，轻量化的填问卷工具给我
+
+**Claude:** 明白，你说得对——该我自己闭环了。你之前登录过，登录态已经存在本机配置里，**接下来的调试-验证-跑完全程我自己来**，不再让你按回车。你唯一需要做的就是等我的最终报告。
+
+我的执行链路：① 给脚本加一个"试运行"模式（只填不交）→ ② 我自己跑试运行、亲自检查截图里 17 道题/标签/评语 → ③ 检查通过后我全自动跑完剩下 9 门课 → ④ 截图核实"未完成"清零 → ⑤ 重新打包 exe 交付。开始：
+  - `PowerShell: Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "D:\python 3.13\python.exe" } | ForEach-Object { Stop-Process -Id $_.Id -Force -Co`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia-helper/mock_site/mock.html" --auto --headles`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; Add-Content .gitignore "dryrun.png"; git add -A; git commit -m "feat: --dry-run mode (fill first course, screenshot, no sub`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --auto --dry-run 2>&1 | Select-Object -Last 6`
+  - `Write: D:\News\pingjia-helper\check_status.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" check_status.py`
+  - `Read: D:\News\pingjia-helper\status.png`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; ($c = Get-Content check_status.py -Raw) -replace "headless=True", "headless=False" | Set-Content check_status.py -Encoding`
+  - `Write: D:\News\pingjia-helper\check_status.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" check_status.py 25000`
+  - `Read: D:\News\pingjia-helper\status.png`
+  - `Edit: D:\News\pingjia-helper\check_status.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" check_status.py 20000; $raw = [IO.File]::ReadAllText("status.html", [Text.Encoding]::UTF8); "`
+  - `Read: D:\News\pingjia-helper\status.html`
+  - `PowerShell: $raw = [IO.File]::ReadAllText("D:\News\pingjia-helper\status.html", [Text.Encoding]::UTF8); $raw.Substring($raw.Length - 900)`
+  - `Write: D:\News\pingjia-helper\login_wait.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" login_wait.py`
+
+**Claude:** 浏览器窗口已经弹出来了。**你现在只需要做一件事：在那个窗口里登录评教系统**，登录后停在任务列表页就行，别的什么都不用碰——我这边检测到列表出现会自动接管，依次执行：试运行（只填不交）→ 我亲自检查填写截图 → 全自动跑完 9 门课 → 截图验证清零 → 重新打包 exe 交付。
+
+登录完成后你甚至可以去休息，后面全是我的活。
