@@ -1029,3 +1029,88 @@ EOFError: EOF when reading a line
 **Claude:** 浏览器窗口已经弹出来了。**你现在只需要做一件事：在那个窗口里登录评教系统**，登录后停在任务列表页就行，别的什么都不用碰——我这边检测到列表出现会自动接管，依次执行：试运行（只填不交）→ 我亲自检查填写截图 → 全自动跑完 9 门课 → 截图验证清零 → 重新打包 exe 交付。
 
 登录完成后你甚至可以去休息，后面全是我的活。
+
+**You:** <task-notification>
+<task-id>brzq4pltx</task-id>
+<tool-use-id>toolu_01FfmBCPGZCD4JZoncLH1MFC</tool-use-id>
+<output-file>C:\Users\viper\AppData\Local\Temp\claude\D--News\844b6f55-d2fe-4523-b763-b6d7ba58138c\tasks\brzq4pltx.output</output-file>
+<status>completed</status>
+<summary>Background command "Open browser and wait for user to log in (up to 10 min)" completed (exit code 0)</summary>
+</task-notification>
+
+**Claude:** 登录成功，登录态已保存。开始试运行（只填第一门课，不提交）：
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --auto --dry-run 2>&1 | Select-Object -Last 8`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia-helper/mock_site/mock.html" --auto --headles`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --auto --dry-run 2>&1 | Select-Object -Last 8`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" check_status.py 45000`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; Remove-Item dryrun.png, final_status.png -ErrorAction SilentlyContinue -Confirm:$false; & "D:\python 3.13\python.exe" pingj`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; Add-Content .gitignore "final_status.png`nstatus.png`nstatus.html`napprove.txt`nabort.txt"; git add -A; git commit -m "feat`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --auto --wait-login --checkpoint 2>&1`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; $deadline = (Get-Date).AddMinutes(9); while ((Get-Date) -lt $deadline) { if (Test-Path dryrun.png) { "DRYRUN_READY"; break`
+
+**Claude:** 第一门课已填完并停在检查点。我来亲自审核截图：
+  - `Read: D:\News\pingjia-helper\dryrun.png`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; New-Item -ItemType File abort.txt -Force | Out-Null; "abort signal sent"`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+
+**Claude:** 主运行已按中止信号干净退出（未提交任何内容）。继续改标签点选逻辑：
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+
+**Claude:** 模拟页也加一个负面标签，验证白名单真的不会碰它：
+  - `Edit: D:\News\pingjia-helper\mock_site\mock.html`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" pingjia_helper.py --url "file:///D:/News/pingjia-helper/mock_site/mock.html" --auto --headles`
+  - `Edit: D:\News\pingjia-helper\smoke_test.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" smoke_test.py; git add -A; git commit -m "fix: whitelist tag selection (real page has negativ`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; Remove-Item dryrun.png, abort.txt, approve.txt -ErrorAction SilentlyContinue -Confirm:$false; & "D:\python 3.13\python.exe"`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; $deadline = (Get-Date).AddMinutes(9); while ((Get-Date) -lt $deadline) { if (Test-Path dryrun.png) { "DRYRUN_READY"; break`
+  - `PowerShell: Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "D:\python 3.13\python.exe" } | ForEach-Object { Stop-Process -Id $_.Id -Force -Co`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" -m py_compile pingjia_helper.py; if ($?) { "compile OK" }; & "D:\python 3.13\python.exe" ping`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; git add pingjia_helper.py; git commit -m "fix: auto-recover blank SPA page during login wait, never disturb auth pages" | S`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; $deadline = (Get-Date).AddMinutes(9); while ((Get-Date) -lt $deadline) { if (Test-Path dryrun.png) { "DRYRUN_READY"; break`
+
+**Claude:** 9 分钟还没到检查点，看看它的实时日志：
+  - `Read: C:\Users\viper\AppData\Local\Temp\claude\D--News\844b6f55-d2fe-4523-b763-b6d7ba58138c\tasks\bmn8rlli1.output`
+  - `PowerShell: Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "D:\python 3.13\python.exe" } | ForEach-Object { Stop-Process -Id $_.Id -Force -Co`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" -m py_compile pingjia_helper.py; if ($?) { "compile OK" }; git add pingjia_helper.py; git com`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; $deadline = (Get-Date).AddMinutes(9); while ((Get-Date) -lt $deadline) { if (Test-Path dryrun.png) { "DRYRUN_READY"; break`
+
+**Claude:** 检查点到了，先审截图：
+  - `Read: D:\News\pingjia-helper\dryrun.png`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; New-Item -ItemType File approve.txt -Force | Out-Null; "approved"`
+
+**Claude:** 已放行，它现在正在提交第一门课并自动串完剩下的课程，我等它的完成通知。
+
+回答你的问题——**登录态我一直在保存**（存在 `%LOCALAPPDATA%\PingjiaHelper\profile`，浏览器的 cookie、缓存都在里面），问题出在**服务器那头**：学校 webvpn 的会话有效期极短（几分钟不活动就作废，疑似关掉浏览器也会作废），这是服务端策略，本地无论怎么存都救不回来。所以每次重开浏览器调试都得重新登录，这个真没办法绕——绕过认证就越界了，咱不干这事。
+
+好消息是：**调试阶段到此为止了**。这轮如果顺利跑完，交付的工具是"一次运行一次登录"的模式——正常使用时你双击 exe、登录一次、它一口气干完所有活，中途不会再有重新登录的问题（会话在持续活动时不会过期，刚才 13 门课的自动点击本身就是活动）。
+
+等它跑完我给你最终报告。
+
+**You:** <task-notification>
+<task-id>b3mmmb1uz</task-id>
+<tool-use-id>toolu_016XFfDBrzXYyNMRnQGRNXsi</tool-use-id>
+<output-file>C:\Users\viper\AppData\Local\Temp\claude\D--News\844b6f55-d2fe-4523-b763-b6d7ba58138c\tasks\b3mmmb1uz.output</output-file>
+<status>failed</status>
+<summary>Background command "Commit reload fix and relaunch orchestrated run" failed with exit code 1</summary>
+</task-notification>
+
+**Claude:** 跑挂了（退出码 1），看日志：
+  - `Read: C:\Users\viper\AppData\Local\Temp\claude\D--News\844b6f55-d2fe-4523-b763-b6d7ba58138c\tasks\b3mmmb1uz.output`
+  - `Read: D:\News\pingjia-helper\error_20260703_025021.png`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `Edit: D:\News\pingjia-helper\pingjia_helper.py`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; & "D:\python 3.13\python.exe" -m py_compile pingjia_helper.py; if ($?) { "compile OK" }; & "D:\python 3.13\python.exe" ping`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; git add pingjia_helper.py; git commit -m "fix: wait for questions to render (60s), one retry with reload per course in fill`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; $deadline = (Get-Date).AddMinutes(9); while ((Get-Date) -lt $deadline) { if (Test-Path dryrun.png) { "DRYRUN_READY"; break`
+  - `Read: D:\News\pingjia-helper\dryrun.png`
+  - `PowerShell: Set-Location D:\News\pingjia-helper; New-Item -ItemType File approve.txt -Force | Out-Null; "approved"`
+
+**Claude:** 已放行。它现在在自动跑剩余的所有课程（每门课大约 30–60 秒，webvpn 慢的话更久），跑完我会收到通知，然后检查最终截图、验证任务清零，再打包交付。你可以歇着了。
