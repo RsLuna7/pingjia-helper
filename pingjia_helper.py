@@ -87,7 +87,7 @@ def enter_first_task(page) -> bool:
     点击，这里最多穿透三级。返回 False 表示列表里已没有可评价的任务。
     """
     for _ in range(3):
-        if page.locator("form").count() > 0:
+        if page.locator("form:visible").count() > 0:
             return True  # 已经在问卷页（上一轮点击慢了半拍才跳转）
         try:
             page.wait_for_selector("tbody", timeout=10000)
@@ -105,7 +105,7 @@ def enter_first_task(page) -> bool:
             return True
         except PWTimeout:
             continue  # 可能进入了下一级列表，继续找「评价」
-    return page.locator("form").count() > 0
+    return page.locator("form:visible").count() > 0
 
 
 def get_question_groups(page) -> list:
@@ -250,7 +250,7 @@ def main() -> None:
                 log("没有自动进入问卷（页面加载慢或列表结构不同）。")
                 pause("请你在浏览器里手动点进第一门课的问卷页，"
                       "等题目显示出来后，回到这里按回车 > ", args.auto)
-                if page.locator("form").count() > 0:
+                if page.locator("form:visible").count() > 0:
                     entered = True
                 else:
                     log("浏览器里还没有看到问卷题目，请先进入问卷再按回车。")
