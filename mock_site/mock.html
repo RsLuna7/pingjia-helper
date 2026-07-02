@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>教学质量管理平台（本地模拟）</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; margin: 32px; background: #f5f6fa; }
+  h2 { color: #1d39c4; }
+  table { border-collapse: collapse; background: #fff; width: 640px; }
+  th, td { border: 1px solid #d9d9d9; padding: 8px 16px; }
+  .eval { color: #1677ff; cursor: pointer; }
+  form { background: #fff; padding: 24px; width: 640px; }
+  .ant-radio-group { margin-bottom: 16px; }
+  .ant-radio-group label { margin-right: 16px; cursor: pointer; }
+  #tags span { display: inline-block; border: 1px solid #d9d9d9; border-radius: 12px;
+               padding: 2px 12px; margin: 4px; cursor: pointer; }
+  #tags span.sel { background: #1677ff; color: #fff; }
+  .modal { position: fixed; top: 30%; left: 50%; transform: translateX(-50%);
+           background: #fff; border: 1px solid #ccc; padding: 24px 32px;
+           box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+  button { margin: 8px; padding: 4px 16px; }
+</style>
+</head>
+<body>
+<h2>教学质量管理平台（本地模拟页 · 演示用假数据）</h2>
+
+<div id="list-view">
+  <h3>我的任务 - 未完成</h3>
+  <table>
+    <thead><tr><th>课程</th><th>教师</th><th>操作</th></tr></thead>
+    <tbody id="task-body"></tbody>
+  </table>
+</div>
+
+<div id="form-view" style="display:none">
+  <h3 id="course-title"></h3>
+  <form onsubmit="return false">
+    <div id="questions"></div>
+    <p>请选择符合本课程的标签：</p>
+    <div class="index__content--MOCK" id="tags"></div>
+    <p>其他意见与建议：</p>
+    <textarea placeholder="请输入您的回答" rows="4" cols="60"></textarea><br>
+    <button type="button" onclick="submitForm()">提 交</button>
+  </form>
+</div>
+
+<div id="confirm-modal" class="modal" style="display:none">
+  <p>确认提交本次评价？提交后不可修改。</p>
+  <button onclick="hideConfirm()">取消</button>
+  <button onclick="confirmSubmit()">确定</button>
+</div>
+
+<div id="next-modal" class="modal" style="display:none">
+  <p>提交成功！</p>
+  <button onclick="backToList()">返回列表</button>
+  <button id="next-btn" onclick="nextCourse()">下一门课程</button>
+</div>
+
+<script>
+const COURSES = [
+  { name: "高等数学（演示）", teacher: "张老师" },
+  { name: "大学物理（演示）", teacher: "李老师" },
+];
+const TAGS = ["教书育人","理论联系实际","有挑战性","融入前沿知识",
+              "教学方法多样","师生互动良好","受益匪浅"];
+let current = -1;
+
+function doneSet() { return new Set(JSON.parse(sessionStorage.getItem("done") || "[]")); }
+function markDone(i) { const s = doneSet(); s.add(i); sessionStorage.setItem("done", JSON.stringify([...s])); }
+function firstRemaining() { return COURSES.findIndex((c, i) => !doneSet().has(i)); }
+
+function renderList() {
+  const tbody = document.getElementById("task-body");
+  tbody.innerHTML = "";
+  COURSES.forEach((c, i) => {
+    if (doneSet().has(i)) return;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${c.name}</td><td>${c.teacher}</td>` +
+                   `<td><span class="eval" onclick="openForm(${i})">评价</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function openForm(i) {
+  current = i;
+  document.getElementById("course-title").textContent = COURSES[i].name + " — " + COURSES[i].teacher;
+  const q = document.getElementById("questions");
+  q.innerHTML = "";
+  for (let k = 1; k <= 4; k++) {
+    const g = document.createElement("div");
+    g.className = "ant-radio-group";
+    g.innerHTML = `<p>第 ${k} 题：该项教学表现如何？</p>` +
+      ["非常满意","满意","一般","不满意"].map(t =>
+        `<label><span class="ant-radio"><input type="radio" name="c${i}q${k}"></span><span>${t}</span></label>`
+      ).join("");
+    q.appendChild(g);
+  }
+  const tg = document.getElementById("tags");
+  tg.innerHTML = "";
+  TAGS.forEach(t => {
+    const s = document.createElement("span");
+    s.textContent = t;
+    s.onclick = () => s.classList.toggle("sel");
+    tg.appendChild(s);
+  });
+  document.querySelector("textarea").value = "";
+  document.getElementById("list-view").style.display = "none";
+  document.getElementById("form-view").style.display = "block";
+}
+
+function submitForm() { document.getElementById("confirm-modal").style.display = "block"; }
+function hideConfirm() { document.getElementById("confirm-modal").style.display = "none"; }
+
+function confirmSubmit() {
+  hideConfirm();
+  markDone(current);
+  document.getElementById("next-btn").style.display = firstRemaining() >= 0 ? "inline-block" : "none";
+  document.getElementById("next-modal").style.display = "block";
+}
+
+function nextCourse() {
+  document.getElementById("next-modal").style.display = "none";
+  openForm(firstRemaining());
+}
+
+function backToList() {
+  document.getElementById("next-modal").style.display = "none";
+  document.getElementById("form-view").style.display = "none";
+  document.getElementById("list-view").style.display = "block";
+  renderList();
+}
+
+renderList();
+</script>
+</body>
+</html>
