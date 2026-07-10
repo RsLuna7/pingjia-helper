@@ -62,7 +62,22 @@ python pingjia_helper.py --url "file:///<仓库路径>/mock_site/mock.html" --au
 
 调试参数：`--dry-run`（只填第一门、截图、不提交）、`--wait-login`（轮询等登录，
 免按回车）、`--checkpoint`（第一门课后等 approve.txt/abort.txt 文件信号）、
-`--headless`、`--demo`（录屏到 demo_videos/）。
+`--headless`、`--demo`（录屏到 demo_videos/）、`--chrome`（用 Chrome 而非 Edge，用前
+请先完全退出平时开着的 Chrome，否则新窗口会被现有实例吞掉）。
+
+## 常见问题
+
+**登录后 403 / 页面停在 "Error Page"**：默认 `START_URL` 用的是 webvpn 无客户端门户的
+改写地址（`ddpj-…-s.webvpn.sztu.edu.cn:8118`）。在**校园网内或连了学校 VPN 客户端**时，
+这个改写地址可能在登录成功后被 Sangfor 网关拒绝代理而返回 403（认证是过的，网关却不放行
+该资源）。此时改用**直连地址**即可：
+
+```
+python pingjia_helper.py --url "https://ddpj.sztu.edu.cn/index.html?v=3.41.0#/my-task/main/UnFinished"
+```
+
+（这个直连地址就是脚本顶部的 `START_URL_DIRECT`；换其他学校的 MyCOS 实例时同理，优先试
+后端服务的直连域名。）
 
 ## 打包
 

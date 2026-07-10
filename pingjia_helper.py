@@ -22,9 +22,16 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
 
 # ============================ 配置区 ============================
-# 评教系统入口网址（换学期/换环境时改这里）
+# 评教系统入口网址（换学期/换环境时改这里，或运行时用 --url 覆盖）
+# 默认：webvpn 无客户端门户改写地址（校外免客户端时用）。
+# 提示：在校园网内 / 连了学校 VPN 客户端时，这个改写地址可能在登录成功后仍返回
+#   403（Sangfor 网关鉴权通过、却拒绝把请求代理到后端），此时改用下面的直连地址：
+#   python pingjia_helper.py --url "https://ddpj.sztu.edu.cn/index.html?v=3.41.0#/my-task/main/UnFinished"
 START_URL = ("https://ddpj-sztu-edu-cn-s.webvpn.sztu.edu.cn:8118/"
              "index.html?v=3.41.0#/my-task/main/UnFinished")
+# 直连地址（校内 / VPN 客户端环境；遇到上面登录后 403 时换用这个）
+START_URL_DIRECT = ("https://ddpj.sztu.edu.cn/"
+                    "index.html?v=3.41.0#/my-task/main/UnFinished")
 
 OPTION_INDEX = 0        # 每道单选题选第几个选项：0 = 第一个（最高档）
 CONFIRM_FIRST = True    # 第一门课填完后暂停，人工确认后再提交
@@ -271,6 +278,8 @@ def main() -> None:
     ap.add_argument("--checkpoint", action="store_true",
                     help="第一门课填完后截图并等待 approve.txt/abort.txt 文件信号")
     ap.add_argument("--headless", action="store_true", help="无头模式（离线测试用）")
+    ap.add_argument("--chrome", action="store_true",
+                    help="用 Chrome 而不是 Edge（用前请先完全退出你平时开着的 Chrome）")
     ap.add_argument("--profile", default=str(PROFILE_DIR), help="浏览器用户数据目录")
     args = ap.parse_args()
 
@@ -285,7 +294,7 @@ def main() -> None:
 
     with sync_playwright() as p:
         ctx_kwargs = dict(
-            channel="msedge",
+            channel="chrome" if args.chrome else "msedge",
             headless=args.headless,
             viewport={"width": 1280, "height": 800},
         )
